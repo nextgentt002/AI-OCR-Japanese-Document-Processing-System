@@ -1,0 +1,30 @@
+# OCR Core Dependencies
+easyocr==1.7.1
+opencv-python==4.10.0.84
+pillow==10.4.0
+numpy==1.26.4
+
+# Image Processing
+scikit-image==0.24.0
+scipy==1.14.1
+
+# Text and Language Processing  
+torch==2.4.1
+torchvision==0.19.1
+
+# API and Web Framework
+fastapi==0.115.6
+uvicorn==0.32.1
+python-multipart==0.0.12
+
+# Data Processing
+pandas==2.2.3
+python-json-logger==2.0.7
+
+# Configuration and Utilities
+pydantic==2.10.3
+python-dotenv==1.0.1
+
+# Testing
+pytest==8.3.4
+pytest-asyncio==0.24.0 

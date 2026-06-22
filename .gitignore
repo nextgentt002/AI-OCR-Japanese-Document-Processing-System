@@ -1,0 +1,46 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+*.egg
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Logs
+*.log
+ai_ocr.log
+
+# OCR runtime artifacts
+uploads/*
+results/*
+structured_result_*.json
+!uploads/.gitkeep
+!results/.gitkeep
+
+# EasyOCR / model caches
+.EasyOCR/
+*.pth
+
+# IDE / editor
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Test / coverage
+.pytest_cache/
+.coverage
+htmlcov/

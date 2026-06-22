@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI-OCR API テストインターフェース</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+            border-bottom: 3px solid #007bff;
+            padding-bottom: 10px;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #555;
+        }
+        input, select, button {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 16px;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 5px;
+            background-color: #f8f9fa;
+            border-left: 4px solid #007bff;
+        }
+        .error {
+            background-color: #f8d7da;
+            border-left-color: #dc3545;
+            color: #721c24;
+        }
+        .success {
+            background-color: #d4edda;
+            border-left-color: #28a745;
+            color: #155724;
+        }
+        .loading {
+            text-align: center;
+            color: #007bff;
+        }
+        .json-display {
+            background-color: #f1f1f1;
+            padding: 15px;
+            border-radius: 5px;
+            overflow-x: auto;
+            white-space: pre-wrap;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+        }
+        .api-info {
+            background-color: #e3f2fd;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🤖 AI-OCR API テストインターフェース</h1>
+        
+        <div class="api-info">
+            <strong>📡 API エンドポイント:</strong>
+            <ul>
+                <li><strong>POST /process</strong> - 構造化OCR処理</li>
+                <li><strong>POST /ocr/basic</strong> - 基本OCR処理</li>
+                <li><strong>GET /result/{task_id}</strong> - 結果取得</li>
+                <li><strong>GET /structures</strong> - 利用可能な構造一覧</li>
+                <li><strong>GET /docs</strong> - Swagger UI</li>
+            </ul>
+        </div>
+
+        <form id="ocrForm">
+            <div class="form-group">
+                <label for="imageFile">📁 画像ファイル選択:</label>
+                <input type="file" id="imageFile" accept=".jpg,.jpeg,.png,.bmp,.tiff" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="structureType">📋 構造タイプ:</label>
+                <select id="structureType">
+                    <option value="auto">自動生成</option>
+                    <option value="construction">建築申請書</option>
+                    <option value="invoice">請求書</option>
+                    <option value="survey">アンケート</option>
+                </select>
+            </div>
+            
+            <div class="form-group">
+                <label for="confidence">信頼度閾値 (0.0-1.0):</label>
+                <input type="number" id="confidence" min="0" max="1" step="0.1" value="0.5">
+            </div>
+            
+            <button type="submit">🚀 OCR処理開始</button>
+        </form>
+
+        <div id="result"></div>
+    </div>
+
+    <script>
+        document.getElementById('ocrForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const formData = new FormData();
+            const fileInput = document.getElementById('imageFile');
+            const structureType = document.getElementById('structureType').value;
+            const confidence = document.getElementById('confidence').value;
+            
+            if (!fileInput.files[0]) {
+                showResult('error', 'ファイルを選択してください');
+                return;
+            }
+            
+            formData.append('file', fileInput.files[0]);
+            formData.append('structure_type', structureType);
+            formData.append('confidence_threshold', confidence);
+            
+            showResult('loading', '処理を開始しています...');
+            
+            try {
+                // 処理開始
+                const response = await fetch('/process', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                
+                const data = await response.json();
+                const taskId = data.task_id;
+                
+                showResult('loading', `タスクID: ${taskId}<br>処理中です...`);
+                
+                // 結果をポーリング
+                await pollResult(taskId);
+                
+            } catch (error) {
+                showResult('error', `エラー: ${error.message}`);
+            }
+        });
+        
+        async function pollResult(taskId) {
+            const maxAttempts = 60; // 最大1分間待機
+            let attempts = 0;
+            
+            const poll = async () => {
+                attempts++;
+                
+                try {
+                    const response = await fetch(`/result/${taskId}`);
+                    const result = await response.json();
+                    
+                    if (result.status === 'completed') {
+                        showResult('success', '処理が完了しました!', result.result);
+                    } else if (result.status === 'failed') {
+                        showResult('error', `処理に失敗しました: ${result.error_message}`);
+                    } else if (attempts < maxAttempts) {
+                        setTimeout(poll, 1000); // 1秒後に再試行
+                    } else {
+                        showResult('error', 'タイムアウト: 処理に時間がかかりすぎています');
+                    }
+                } catch (error) {
+                    showResult('error', `結果取得エラー: ${error.message}`);
+                }
+            };
+            
+            poll();
+        }
+        
+        function showResult(type, message, data = null) {
+            const resultDiv = document.getElementById('result');
+            let className = 'result';
+            
+            if (type === 'error') className += ' error';
+            else if (type === 'success') className += ' success';
+            else if (type === 'loading') className += ' loading';
+            
+            let html = `<div class="${className}">
+                ${message}
+            </div>`;
+            
+            if (data) {
+                html += `<div class="json-display">${JSON.stringify(data, null, 2)}</div>`;
+            }
+            
+            resultDiv.innerHTML = html;
+        }
+        
+        // ページ読み込み時にAPIの状態をチェック
+        window.addEventListener('load', async function() {
+            try {
+                const response = await fetch('/health');
+                const health = await response.json();
+                console.log('API Status:', health);
+            } catch (error) {
+                console.error('APIに接続できません:', error);
+            }
+        });
+    </script>
+</body>
+</html> 
